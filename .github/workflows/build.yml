@@ -54,22 +54,30 @@ jobs:
           cd build
           ninja aseprite
 
-
-      - name: Inspect Build Output
-        shell: pwsh
+      - name: Prepare Files
+        shell: bash
         run: |
-          Write-Host "=== BUILD BIN FILES ==="
-          Get-ChildItem build/bin -Recurse -File |
-            Select-Object FullName
+          mkdir -p Aseprite
+          cp build/bin/aseprite.exe Aseprite/
+          cp -r build/bin/data Aseprite/
 
-          Write-Host "=== LIBCRYPTO SEARCH ==="
-          Get-ChildItem build -Recurse -Filter "libcrypto-3-x64.dll" |
-            Select-Object FullName
+          # build/bin içindeki DLL'ler varsa al
+          cp build/bin/*.dll Aseprite/ 2>/dev/null || true
 
-          Write-Host "=== LIBSSL SEARCH ==="
-          Get-ChildItem build -Recurse -Filter "libssl-3-x64.dll" |
-            Select-Object FullName
+          # OpenSSL DLL'lerini runner'dan bul ve kopyala
+          for dll in libcrypto-3-x64.dll libssl-3-x64.dll; do
+            f=$(find /c/Program\ Files/OpenSSL* /c/Windows/System32 /c/msys64 -name "$dll" 2>/dev/null | head -n 1)
+            if [ -n "$f" ]; then
+              echo "Bulundu: $f"
+              cp "$f" Aseprite/
+            else
+              echo "UYARI: $dll bulunamadı"
+            fi
+          done
 
+          # Boyutu küçültmek için exe'yi ve klasörü kontrol et
+          ls -lh Aseprite
+          du -sh Aseprite
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
